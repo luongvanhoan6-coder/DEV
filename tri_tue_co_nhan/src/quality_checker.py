@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .common import topics
 from .common import (
     Context, ffmpeg_bin, ffprobe_bin, ffprobe_json, find_font, read_csv, run_cmd, word_count, write_json,
 )
@@ -144,7 +145,7 @@ def check_video(ctx: Context, video_path: Path, content: dict | None = None, srt
                "" if render_meta.get("background") else "Nền màu trơn – thiếu tài nguyên", level="warning")
 
     if content:
-        problems = check_source(content, ctx.cfg("production.allowed_source_statuses"))
+        problems = check_source(content, ctx.cfg("production.allowed_source_statuses"), topics(ctx))
         _check(checks, "Nguồn câu nói đạt yêu cầu", not problems, "; ".join(problems))
         missing = [k for k in ("title", "description", "hashtags", "voice_script") if not content.get(k)]
         _check(checks, "Metadata đầy đủ", not missing, ", ".join(missing))

@@ -1,0 +1,13 @@
+.env
+output/
+reports/runs/*.json
+reports/quality_reports/*
+!reports/quality_reports/.gitkeep
+reports/logs/
+reports/run_manifest.json
+assets/backgrounds/*
+assets/music/*
+assets/fonts/*
+assets/logo/*
+!assets/**/.gitkeep
+__pycache__/

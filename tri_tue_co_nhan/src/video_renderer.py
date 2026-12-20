@@ -120,7 +120,9 @@ def make_overlay(ctx: Context, content: dict, out_path: Path, font_path: Path | 
     draw = ImageDraw.Draw(img)
     margin = 90
     max_w = W - 2 * margin
-    quote = f"“{content['quote_display'].rstrip()}”"
+    quote = content["quote_display"].rstrip()
+    if qb.get("quote_marks", True):
+        quote = f"“{quote}”"
     size = int(qb.get("font_size", 58))
     font = _font(font_path, size)
     lines = _wrap(draw, quote, font, max_w)
@@ -136,7 +138,7 @@ def make_overlay(ctx: Context, content: dict, out_path: Path, font_path: Path | 
     small = _font(font_path, max(30, int(size * 0.58)))
     orig_lines = _wrap(draw, original, small, max_w) if show_original else []
     attr_font = _font(font_path, max(32, int(size * 0.62)))
-    attr = f"— {content['attribution_short']}"
+    attr = f"{qb.get('attribution_prefix', '— ')}{content['attribution_short']}"
     attr_lines = _wrap(draw, attr, attr_font, max_w)
 
     block_h = len(lines) * line_h + (len(orig_lines) * int(small.size * 1.3) + 26 if orig_lines else 0) \

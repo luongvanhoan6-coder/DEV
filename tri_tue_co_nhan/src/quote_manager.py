@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .common import (
-    QUOTE_FIELDS, SOURCE_STATUSES, TOPIC_TARGETS, TOPICS, USAGE_STATUSES, Context,
+    QUOTE_FIELDS, SOURCE_STATUSES, USAGE_STATUSES, Context, topic_targets, topics,
     normalize_for_compare, read_csv, write_csv,
 )
 
@@ -100,7 +100,7 @@ def is_duplicate_of(candidate: dict, rows: list[dict]) -> str | None:
 
 
 # ---------------------------------------------------------------- kiểm tra nguồn
-def check_source(row: dict, allowed: list[str] | None = None) -> list[str]:
+def check_source(row: dict, allowed: list[str] | None = None, topic_codes=None) -> list[str]:
     """Trả về danh sách vấn đề; rỗng = được phép đưa vào sản xuất."""
     problems: list[str] = []
     status = (row.get("source_status") or "").strip()
@@ -114,7 +114,7 @@ def check_source(row: dict, allowed: list[str] | None = None) -> list[str]:
     for f in REQUIRED_FIELDS:
         if not (row.get(f) or "").strip():
             problems.append(f"Thiếu trường bắt buộc: {f}")
-    if (row.get("topic") or "") not in TOPICS:
+    if (row.get("topic") or "") not in (topic_codes or topics()):
         problems.append(f"Chủ đề không hợp lệ: '{row.get('topic')}'")
     if status in ("VERIFIED", "SOURCE_CITED"):
         if not (row.get("source_title") or "").strip():
@@ -131,11 +131,12 @@ def check_source(row: dict, allowed: list[str] | None = None) -> list[str]:
 def source_report(ctx: Context, rows: list[dict] | None = None) -> dict[str, list[str]]:
     rows = rows if rows is not None else load_quotes(ctx)
     allowed = ctx.cfg("production.allowed_source_statuses")
-    return {r["quote_id"]: p for r in rows if (p := check_source(r, allowed))}
+    return {r["quote_id"]: p for r in rows if (p := check_source(r, allowed, topics(ctx)))}
 
 
 # ---------------------------------------------------------------- thống kê
-def stats(rows: list[dict]) -> dict:
+def stats(rows: list[dict], ctx: Context | None = None) -> dict:
+    TOPICS, TOPIC_TARGETS = topics(ctx), topic_targets(ctx)
     by_topic = Counter(r.get("topic") for r in rows)
     by_status = Counter(r.get("source_status") for r in rows)
     by_usage = Counter(r.get("usage_status") or "AVAILABLE" for r in rows)
@@ -156,7 +157,7 @@ def is_producible(row: dict, ctx: Context, allow_reuse: bool = False) -> bool:
         return False
     if usage == "RESERVED":
         return False
-    return not check_source(row, ctx.cfg("production.allowed_source_statuses"))
+    return not check_source(row, ctx.cfg("production.allowed_source_statuses"), topics(ctx))
 
 
 def select_quotes(ctx: Context, count: int, allow_reuse: bool = False,
@@ -182,7 +183,8 @@ def select_quotes(ctx: Context, count: int, allow_reuse: bool = False,
     buckets: dict[str, list[dict]] = {}
     for r in pool:
         buckets.setdefault(r["topic"], []).append(r)
-    order = sorted(buckets, key=lambda t: (usage_by_topic.get(t, 0) / TOPIC_TARGETS.get(t, 1), t))
+    targets = topic_targets(ctx)
+    order = sorted(buckets, key=lambda t: (usage_by_topic.get(t, 0) / targets.get(t, 1), t))
     chosen: list[dict] = []
     while len(chosen) < count and any(buckets.values()):
         for t in order:
@@ -238,8 +240,8 @@ def import_rows(ctx: Context, new_rows: list[dict], dry_run: bool = False) -> Im
     for i, raw in enumerate(new_rows, start=1):
         row = {f: (raw.get(f) or "").strip() for f in QUOTE_FIELDS}
         label = row["quote_id"] or f"dòng {i}"
-        if not row["original_quote"] or row["topic"] not in TOPICS:
-            res.invalid.append(f"{label}: thiếu original_quote hoặc topic không hợp lệ (A–H)")
+        if not row["original_quote"] or row["topic"] not in topics(ctx):
+            res.invalid.append(f"{label}: thiếu original_quote hoặc topic không hợp lệ ({', '.join(topics(ctx))})")
             continue
         dup = is_duplicate_of(row, rows)
         if dup:

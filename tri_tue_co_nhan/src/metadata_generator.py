@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .common import TOPICS, slugify
+from .common import slugify, topics
 
 COMMON_HASHTAGS = ["#tritueconhan", "#tuduyanlac", "#trietlyphuongdong", "#loihaynguoixua"]
 TOPIC_HASHTAGS = {
@@ -62,8 +62,10 @@ def short_attribution(q: dict) -> str:
     return author
 
 
-def build_hashtags(topic: str, platform_extra: list[str] | None = None, limit: int = 10) -> list[str]:
-    tags = TOPIC_HASHTAGS.get(topic, [])[:3] + COMMON_HASHTAGS + list(platform_extra or [])
+def build_hashtags(topic: str, platform_extra: list[str] | None = None, limit: int = 10, ctx=None) -> list[str]:
+    topic_tags = (ctx.cfg("publishing.topic_hashtags") if ctx else None) or TOPIC_HASHTAGS
+    common = (ctx.cfg("publishing.common_hashtags") if ctx else None) or COMMON_HASHTAGS
+    tags = list(topic_tags.get(topic, []))[:3] + list(common) + list(platform_extra or [])
     out: list[str] = []
     for t in tags:
         if t not in out:
@@ -81,21 +83,23 @@ def build_title(q: dict, max_chars: int = 90) -> str:
     return title
 
 
-def build_description(q: dict, interpretation: str, hashtags: list[str]) -> str:
+def build_description(q: dict, interpretation: str, hashtags: list[str], note: str | None = None,
+                      quote_marks: bool = True) -> str:
     if (q.get("description") or "").strip():
         desc = q["description"].strip()
         if not any(h in desc for h in hashtags):
             desc += "\n\n" + " ".join(hashtags)
         return desc
     quote_text = q.get("translation_vi") or q.get("original_quote")
-    lines = [f"“{quote_text}”", "", f"— {attribution_line(q)}"]
+    lines = [f"“{quote_text}”" if quote_marks else quote_text, "", f"— {attribution_line(q)}"]
     original = (q.get("original_quote") or "").strip()
     if original and original != quote_text:
         lines += ["", f"Nguyên văn: {original.replace(' / ', ' ')}"]
     if interpretation:
         lines += ["", interpretation]
-    lines += ["", f"Ghi chú nguồn: {STATUS_LABELS.get(q.get('source_status', ''), '')}."
-              " Lời dịch/diễn ý trong video do kênh biên soạn."]
+    if note is None:
+        note = "Lời dịch/diễn ý trong video do kênh biên soạn."
+    lines += ["", f"Ghi chú nguồn: {STATUS_LABELS.get(q.get('source_status', ''), '')}. {note}".rstrip()]
     lines += ["", " ".join(hashtags)]
     return "\n".join(lines)
 
@@ -104,9 +108,9 @@ def file_stem(date_str: str, seq: int, quote_id: str, title: str) -> str:
     return f"{date_str}_{seq:02d}_{quote_id}_{slugify(title, 36)}"
 
 
-def platform_caption(meta: dict, platform: str, pconf: dict) -> dict:
+def platform_caption(meta: dict, platform: str, pconf: dict, ctx=None) -> dict:
     """Tạo tiêu đề + chú thích theo giới hạn của từng nền tảng."""
-    tags = build_hashtags(meta["topic"], pconf.get("extra_hashtags"), pconf.get("max_hashtags", 8))
+    tags = build_hashtags(meta["topic"], pconf.get("extra_hashtags"), pconf.get("max_hashtags", 8), ctx)
     title = meta["title"]
     title_max = pconf.get("title_max", 0)
     if title_max and len(title) > title_max:
@@ -116,7 +120,8 @@ def platform_caption(meta: dict, platform: str, pconf: dict) -> dict:
     body_lines = [ln for ln in body.splitlines() if not ln.strip().startswith("#")]
     body = "\n".join(body_lines).rstrip()
     if platform == "tiktok":
-        caption = f"{meta['title']}\n\n“{meta['quote_display']}”\n— {meta['attribution_short']}\n\n{' '.join(tags)}"
+        q = f"“{meta['quote_display']}”" if meta.get("quote_marks", True) else meta["quote_display"]
+        caption = f"{meta['title']}\n\n{q}\n— {meta['attribution_short']}\n\n{' '.join(tags)}"
     elif platform == "facebook_reels":
         caption = f"{meta['title']}\n\n{body}\n\n{' '.join(tags)}"
     else:  # youtube_shorts
@@ -127,5 +132,5 @@ def platform_caption(meta: dict, platform: str, pconf: dict) -> dict:
     return {"title": title if title_max else "", "caption": caption, "hashtags": tags}
 
 
-def topic_name(topic: str) -> str:
-    return TOPICS.get(topic, topic)
+def topic_name(topic: str, ctx=None) -> str:
+    return topics(ctx).get(topic, topic)

@@ -79,7 +79,8 @@ def build_content(ctx: Context, q: dict, run_id: str, seq: int, template: str,
             llm_error = str(exc)
             ctx.logger.warning("LLM không dùng được cho %s: %s – dùng mẫu có sẵn", q["quote_id"], exc)
     title = build_title(title_src, ctx.cfg("content.title_max_chars", 90))
-    hashtags = build_hashtags(q["topic"])
+    hashtags = build_hashtags(q["topic"], ctx=ctx)
+    quote_marks = bool(ctx.cfg("content.quote_marks", True))
     date_str = ctx.now().strftime("%Y%m%d")
     video_id = f"{date_str}_{seq:02d}_{q['quote_id']}"
     content = {
@@ -88,7 +89,8 @@ def build_content(ctx: Context, q: dict, run_id: str, seq: int, template: str,
         "seq": seq,
         "quote_id": q["quote_id"],
         "topic": q["topic"],
-        "topic_name": topic_name(q["topic"]),
+        "topic_name": topic_name(q["topic"], ctx),
+        "quote_marks": quote_marks,
         "original_quote": q.get("original_quote", ""),
         "translation_vi": q.get("translation_vi", ""),
         "quote_display": (q.get("translation_vi") or q.get("original_quote") or "").strip(),
@@ -104,7 +106,8 @@ def build_content(ctx: Context, q: dict, run_id: str, seq: int, template: str,
         "voice_script": voice_script,
         "voice_script_words": word_count(voice_script),
         "title": title,
-        "description": build_description(q, interpretation, hashtags),
+        "description": build_description(q, interpretation, hashtags, ctx.cfg("content.description_note"),
+                                         quote_marks),
         "hashtags": hashtags,
         "background_keywords": [k.strip() for k in (q.get("background_keywords") or "").split(",") if k.strip()],
         "template": template,

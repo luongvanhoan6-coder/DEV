@@ -100,6 +100,19 @@ class Context:
         return cur
 
 
+def topics(ctx: "Context | None" = None) -> dict:
+    """Chủ đề của kênh: project.topics trong settings.yaml (mặc định: 8 chủ đề Trí Tuệ Cổ Nhân)."""
+    custom = ctx.cfg("project.topics") if ctx else None
+    return dict(custom) if custom else dict(TOPICS)
+
+
+def topic_targets(ctx: "Context | None" = None) -> dict:
+    custom = ctx.cfg("project.topic_targets") if ctx else None
+    if custom:
+        return dict(custom)
+    return dict(TOPIC_TARGETS) if not (ctx and ctx.cfg("project.topics")) else {t: 1 for t in topics(ctx)}
+
+
 def load_context(root: Path | str | None = None) -> Context:
     root = Path(root or os.environ.get("TTCN_ROOT") or PROJECT_ROOT).resolve()
     try:

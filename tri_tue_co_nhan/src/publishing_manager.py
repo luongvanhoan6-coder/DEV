@@ -72,7 +72,7 @@ Video: `{file_name}`  ·  Câu nói: {quote_id}  ·  Chủ đề: {topic_name}
 - [ ] Đã xem hết video, chữ hiển thị đúng dấu tiếng Việt, không lỗi chính tả.
 - [ ] Câu nói đúng với nguồn: **{attribution}** – trạng thái: {source_status} ({source_status_label}).
 - [ ] Nếu trạng thái là SOURCE_CITED: đã đối chiếu với bản gốc/bản dịch đáng tin cậy.
-- [ ] Không gán sai tác giả; lời dịch được ghi là do kênh biên soạn.
+- [ ] Không gán sai tác giả/nguồn; số liệu trích đúng nguồn và ngày công bố.
 
 ## Kỹ thuật
 - [ ] Video 9:16, 1080×1920, thời lượng {duration}.
@@ -134,7 +134,7 @@ def package(ctx: Context, run_id: str | None = None, video_ids: list[str] | None
             pdir.mkdir(parents=True, exist_ok=True)
             _link_or_copy(mp4, pdir / video["file_name"])
             shutil.copy2(srt, pdir / "subtitles.srt")
-            cap = platform_caption(content, pname, pconf)
+            cap = platform_caption(content, pname, pconf, ctx)
             credit = (ctx.cfg(f"voice.{voice_meta.get('provider')}.credit") or "") if voice_meta.get("file") else ""
             if credit and credit not in cap["caption"]:  # ghi nguồn giọng đọc theo giấy phép (vd. CC BY 4.0)
                 cap["caption"] = f"{cap['caption']}\n\n{credit}"
@@ -149,7 +149,7 @@ def package(ctx: Context, run_id: str | None = None, video_ids: list[str] | None
                 f"Câu nói hiển thị: {content['quote_display']}\nNguyên văn: {content['original_quote']}\n"
                 f"Tác giả/Nguồn: {content['attribution']}\nTrạng thái nguồn: {content['source_status']} – "
                 f"{content['source_status_label']}\nGhi chú: {content.get('notes') or '–'}\n"
-                f"Lời dịch/diễn ý: do kênh biên soạn.\n", encoding="utf-8")
+                f"{ctx.cfg('content.description_note') or 'Lời dịch/diễn ý: do kênh biên soạn.'}\n", encoding="utf-8")
             (pdir / "checklist.md").write_text(CHECKLIST.format(
                 platform_label=pconf.get("label", pname), platform=pname, file_name=video["file_name"],
                 quote_id=content["quote_id"], topic_name=content["topic_name"], attribution=content["attribution"],
